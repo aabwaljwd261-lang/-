@@ -47,7 +47,7 @@ void main() {
     final customers = await db.customers(search: 'عميل اختبار');
     expect(customers.any((row) => row['id'] == customerId), isTrue);
     final customer = customers.firstWhere((row) => row['id'] == customerId);
-    expect(customer['balance_minor'], 10050);
+    expect(customer['balance_summary'], contains('SYP:10050'));
   });
 
   testWidgets('renders the Arabic Dinati dashboard', (tester) async {
