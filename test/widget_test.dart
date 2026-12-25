@@ -4,6 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test('parses money exactly into minor units', () {
+    expect(parseMinorAmount('125.50'), 12550);
+    expect(parseMinorAmount('7,2'), 720);
+    expect(parseMinorAmount('0'), isNull);
+    expect(parseMinorAmount('-4'), isNull);
+    expect(parseMinorAmount('1.234'), isNull);
+  });
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
