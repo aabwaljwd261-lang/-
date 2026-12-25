@@ -17,7 +17,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android and iOS platform projects
-        run: flutter create --platforms=android,ios .
+        run: flutter create --project-name dinati_mobile --platforms=android,ios .
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
