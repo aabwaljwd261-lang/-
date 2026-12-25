@@ -130,9 +130,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<Map<String, Object>> _load() async {
     final db = DinatiDatabase.instance;
-    final totals = await db.totals();
     return {
-      ...totals,
+      'currencyTotals': await db.totalsByCurrency(),
       'customers': await db.customerCount(),
       'recent': await db.transactions(limit: 5),
     };
@@ -149,9 +148,8 @@ class _DashboardPageState extends State<DashboardPage> {
       future: summary,
       builder: (context, snapshot) {
         final data = snapshot.data;
-        final debts = data?['debts'] as int? ?? 0;
-        final payments = data?['payments'] as int? ?? 0;
-        final balance = debts - payments;
+        final currencyTotals =
+            data?['currencyTotals'] as List<Map<String, Object?>>? ?? [];
         final recent = data?['recent'] as List<Map<String, Object?>>? ?? [];
         return RefreshIndicator(
           onRefresh: () async => reload(),
@@ -214,17 +212,23 @@ class _DashboardPageState extends State<DashboardPage> {
                     const Text('الرصيد الإجمالي المستحق',
                         style: TextStyle(color: Colors.white70)),
                     const SizedBox(height: 15),
-                    Text(snapshot.hasError
-                        ? 'تعذر تحميل البيانات'
-                        : snapshot.connectionState == ConnectionState.waiting
-                            ? '...'
-                            : money(balance),
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800)),
+                    Text(
+                      snapshot.hasError
+                          ? 'تعذر تحميل البيانات'
+                          : snapshot.connectionState == ConnectionState.waiting
+                              ? '...'
+                              : currencyTotals.isEmpty
+                                  ? '0.00'
+                                  : currencyTotals
+                                      .map((row) =>
+                                          '${money((row['debts'] as int? ?? 0) - (row['payments'] as int? ?? 0))} ${row['currency']}')
+                                      .join('  •  '),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800)),
                     const SizedBox(height: 7),
-                    const Text('الرصيد = مجموع الديون ناقص الدفعات',
+                    const Text('الرصيد مفصول حسب العملة',
                         style: TextStyle(color: Colors.white70, fontSize: 11)),
                     const SizedBox(height: 18),
                     const Divider(color: Colors.white24),
@@ -242,27 +246,31 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MetricCard(
-                      title: 'إجمالي الديون',
-                      value: money(debts),
-                      icon: Icons.trending_up_rounded,
-                      color: const Color(0xFFB66A25),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _MetricCard(
-                      title: 'إجمالي الدفعات',
-                      value: money(payments),
-                      icon: Icons.south_west_rounded,
-                      color: const Color(0xFF287C69),
-                    ),
-                  ),
-                ],
-              ),
+              if (currencyTotals.isNotEmpty)
+                ...currencyTotals.map((row) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _MetricCard(
+                              title: 'الديون — ${row['currency']}',
+                              value: money(row['debts']),
+                              icon: Icons.trending_up_rounded,
+                              color: const Color(0xFFB66A25),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _MetricCard(
+                              title: 'الدفعات — ${row['currency']}',
+                              value: money(row['payments']),
+                              icon: Icons.south_west_rounded,
+                              color: const Color(0xFF287C69),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
               const SizedBox(height: 14),
               _MetricCard(
                 title: 'عدد العملاء',
@@ -284,7 +292,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ...recent.map((row) => _TransactionTile(row: row)),
               const SizedBox(height: 20),
               const Text(
-                'المبالغ معروضة بوحدات العملة التي أدخلتها، وسيتم إضافة إعداد العملة لاحقاً.',
+                'كل عملة تظهر بحساب مستقل لمنع خلط أرصدة العملات المختلفة.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF8A9690), fontSize: 11),
               ),
@@ -496,7 +504,8 @@ class _CustomersPageState extends State<CustomersPage> {
                 children: items.map((customer) {
                   final name = customer['name'] as String;
                   final phone = customer['phone'] as String? ?? '';
-                  final balance = customer['balance_minor'] as int? ?? 0;
+                  final balanceSummary =
+                      customer['balance_summary'] as String? ?? '';
                   return Card(
                     child: ListTile(
                       leading: CircleAvatar(
@@ -509,17 +518,23 @@ class _CustomersPageState extends State<CustomersPage> {
                       title: Text(name,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(phone.isEmpty ? 'بدون رقم هاتف' : phone),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text((balance / 100).toStringAsFixed(2),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800)),
-                          const Text('الرصيد',
-                              style: TextStyle(
-                                  color: Color(0xFF849089), fontSize: 10)),
-                        ],
+                      trailing: SizedBox(
+                        width: 112,
+                        child: Text(
+                          balanceSummary.isEmpty
+                              ? '0.00'
+                              : balanceSummary.split('|').map((part) {
+                                  final pieces = part.split(':');
+                                  if (pieces.length != 2) return part;
+                                  final value = int.tryParse(pieces[1]) ?? 0;
+                                  return '${(value / 100).toStringAsFixed(2)} ${pieces[0]}';
+                                }).join('\n'),
+                          textAlign: TextAlign.end,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800),
+                        ),
                       ),
                       onTap: () => Navigator.push(
                         context,
@@ -569,6 +584,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
   Future<void> addEntry(String kind) async {
     final amount = TextEditingController();
     final description = TextEditingController();
+    String currency = 'SYP';
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -592,6 +608,20 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                   }
                   if (parsed > 90000000000000) return 'المبلغ كبير جداً';
                   return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: currency,
+                decoration: const InputDecoration(labelText: 'العملة'),
+                items: const [
+                  DropdownMenuItem(value: 'SYP', child: Text('ليرة سورية (SYP)')),
+                  DropdownMenuItem(value: 'USD', child: Text('دولار أمريكي (USD)')),
+                  DropdownMenuItem(value: 'TRY', child: Text('ليرة تركية (TRY)')),
+                  DropdownMenuItem(value: 'EUR', child: Text('يورو (EUR)')),
+                ],
+                onChanged: (value) {
+                  if (value != null) currency = value;
                 },
               ),
               const SizedBox(height: 12),
@@ -623,7 +653,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
         customerId: widget.customer['id'] as int,
         kind: kind,
         amountMinor: minor,
-        currency: 'غير محددة',
+        currency: currency,
         description: description.text,
       );
       if (!mounted) return;
@@ -666,7 +696,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                       style: const TextStyle(color: Color(0xFF718078))),
                   const SizedBox(height: 14),
                   Text(
-                    'الرصيد الحالي: ${((widget.customer['balance_minor'] as int? ?? 0) / 100).toStringAsFixed(2)}',
+                    'الأرصدة حسب العملة: ${(widget.customer['balance_summary'] as String? ?? 'لا توجد حركات').replaceAll('|', '  •  ').replaceAllMapped(RegExp(r':(-?\\d+)'), (m) => ':${(int.parse(m[1]!) / 100).toStringAsFixed(2)}')}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
