@@ -742,8 +742,16 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
         description: description.text,
       );
       if (!mounted) return;
-      setState(() => rows = DinatiDatabase.instance
-          .transactions(customerId: customer['id'] as int));
+      final refreshedCustomers = await DinatiDatabase.instance.customers();
+      final updatedCustomer = refreshedCustomers.firstWhere(
+        (row) => row['id'] == customer['id'],
+        orElse: () => customer,
+      );
+      setState(() {
+        customer = updatedCustomer;
+        rows = DinatiDatabase.instance
+            .transactions(customerId: customer['id'] as int);
+      });
       widget.onChanged();
     }
     amount.dispose();
