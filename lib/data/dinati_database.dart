@@ -5,12 +5,15 @@ class DinatiDatabase {
   DinatiDatabase._();
   static final DinatiDatabase instance = DinatiDatabase._();
 
-  Database? _database;
+  Future<Database>? _databaseFuture;
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
+  Future<Database> get database {
+    return _databaseFuture ??= _openDatabase();
+  }
+
+  Future<Database> _openDatabase() async {
     final root = await getDatabasesPath();
-    _database = await openDatabase(
+    return openDatabase(
       p.join(root, 'dinati_mobile.db'),
       version: 1,
       onCreate: (db, version) async {
@@ -46,7 +49,6 @@ class DinatiDatabase {
         await db.execute('PRAGMA foreign_keys = ON');
       },
     );
-    return _database!;
   }
 
   Future<int> addCustomer({
