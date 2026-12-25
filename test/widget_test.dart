@@ -20,20 +20,21 @@ void main() {
       customerId: customerId,
       kind: 'debt',
       amountMinor: 12550,
-      currency: 'غير محددة',
+      currency: 'SYP',
       description: 'دين تجريبي',
     );
     await db.addTransaction(
       customerId: customerId,
       kind: 'payment',
       amountMinor: 2500,
-      currency: 'غير محددة',
+      currency: 'SYP',
       description: 'دفعة تجريبية',
     );
 
-    final totals = await db.totals();
-    expect(totals['debts'], greaterThanOrEqualTo(12550));
-    expect(totals['payments'], greaterThanOrEqualTo(2500));
+    final totals = await db.totalsByCurrency();
+    final syp = totals.firstWhere((row) => row['currency'] == 'SYP');
+    expect(syp['debts'], greaterThanOrEqualTo(12550));
+    expect(syp['payments'], greaterThanOrEqualTo(2500));
 
     final customers = await db.customers(search: 'عميل اختبار');
     expect(customers.any((row) => row['id'] == customerId), isTrue);
