@@ -696,7 +696,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                       style: const TextStyle(color: Color(0xFF718078))),
                   const SizedBox(height: 14),
                   Text(
-                    'الأرصدة حسب العملة: ${(widget.customer['balance_summary'] as String? ?? 'لا توجد حركات').replaceAll('|', '  •  ').replaceAllMapped(RegExp(r':(-?\\d+)'), (m) => ':${(int.parse(m[1]!) / 100).toStringAsFixed(2)}')}',
+                    'الأرصدة حسب العملة: ${(widget.customer['balance_summary'] as String? ?? 'لا توجد حركات').replaceAll('|', '  •  ').replaceAllMapped(RegExp(r':(-?\d+)'), (m) => ':${(int.parse(m[1]!) / 100).toStringAsFixed(2)}')}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
