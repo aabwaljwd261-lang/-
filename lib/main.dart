@@ -573,12 +573,90 @@ class CustomerDetailsPage extends StatefulWidget {
 
 class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
   late Future<List<Map<String, Object?>>> rows;
+  late Map<String, Object?> customer;
 
   @override
   void initState() {
     super.initState();
+    customer = Map<String, Object?>.from(widget.customer);
     rows = DinatiDatabase.instance
-        .transactions(customerId: widget.customer['id'] as int);
+        .transactions(customerId: customer['id'] as int);
+  }
+
+  Future<void> editCustomer() async {
+    final name = TextEditingController(text: customer['name'] as String? ?? '');
+    final phone = TextEditingController(text: customer['phone'] as String? ?? '');
+    final notes = TextEditingController(text: customer['notes'] as String? ?? '');
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تعديل بيانات العميل'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'اسم العميل'),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'اسم العميل مطلوب'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notes,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'ملاحظات'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      await DinatiDatabase.instance.updateCustomer(
+        id: customer['id'] as int,
+        name: name.text,
+        phone: phone.text,
+        notes: notes.text,
+      );
+      if (mounted) {
+        setState(() {
+          customer = {
+            ...customer,
+            'name': name.text.trim(),
+            'phone': phone.text.trim(),
+            'notes': notes.text.trim(),
+          };
+        });
+        widget.onChanged();
+      }
+    }
+    name.dispose();
+    phone.dispose();
+    notes.dispose();
   }
 
   Future<void> addEntry(String kind) async {
@@ -650,7 +728,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
       final value = double.parse(amount.text.trim());
       final minor = (value * 100).round();
       await DinatiDatabase.instance.addTransaction(
-        customerId: widget.customer['id'] as int,
+        customerId: customer['id'] as int,
         kind: kind,
         amountMinor: minor,
         currency: currency,
@@ -658,7 +736,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
       );
       if (!mounted) return;
       setState(() => rows = DinatiDatabase.instance
-          .transactions(customerId: widget.customer['id'] as int));
+          .transactions(customerId: customer['id'] as int));
       widget.onChanged();
     }
     amount.dispose();
@@ -667,9 +745,18 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.customer['name'] as String? ?? '';
+    final name = customer['name'] as String? ?? '';
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(
+        title: Text(name),
+        actions: [
+          IconButton(
+            tooltip: 'تعديل بيانات العميل',
+            onPressed: editCustomer,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+        ],
+      ),
       floatingActionButton: PopupMenuButton<String>(
         tooltip: 'إضافة حركة',
         icon: const Icon(Icons.add_circle, size: 56, color: Color(0xFF176B5B)),
@@ -692,11 +779,11 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                       style: const TextStyle(
                           fontSize: 21, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 5),
-                  Text(widget.customer['phone'] as String? ?? '',
+                  Text(customer['phone'] as String? ?? '',
                       style: const TextStyle(color: Color(0xFF718078))),
                   const SizedBox(height: 14),
                   Text(
-                    'الأرصدة حسب العملة: ${(widget.customer['balance_summary'] as String? ?? 'لا توجد حركات').replaceAll('|', '  •  ').replaceAllMapped(RegExp(r':(-?\d+)'), (m) => ':${(int.parse(m[1]!) / 100).toStringAsFixed(2)}')}',
+                    'الأرصدة حسب العملة: ${(customer['balance_summary'] as String? ?? 'لا توجد حركات').replaceAll('|', '  •  ').replaceAllMapped(RegExp(r':(-?\d+)'), (m) => ':${(int.parse(m[1]!) / 100).toStringAsFixed(2)}')}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
