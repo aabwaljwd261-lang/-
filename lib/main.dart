@@ -5,7 +5,19 @@ import 'data/dinati_database.dart';
 
 int? parseMinorAmount(String input) {
   final normalized = input.trim().replaceAll(',', '.');
-  final match = RegExp(r'^(\\d+)(?:\\.(\\d{1,2}))?
+  final match = RegExp(r'^([0-9]+)(?:\.([0-9]{1,2}))?$').firstMatch(normalized);
+  if (match == null) return null;
+  final whole = int.tryParse(match.group(1)!);
+  if (whole == null || whole > 90000000000000) return null;
+  final fraction = (match.group(2) ?? '').padRight(2, '0');
+  final minor = whole * 100 + (fraction.isEmpty ? 0 : int.parse(fraction));
+  return minor > 0 ? minor : null;
+}
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const DinatiApp());
+}
 class DinatiApp extends StatelessWidget {
   const DinatiApp({super.key});
 
