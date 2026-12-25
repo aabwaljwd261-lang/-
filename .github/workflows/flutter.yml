@@ -1,5 +1,9 @@
 name: Flutter checks and Android build
 
+concurrency:
+  group: dinati-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
