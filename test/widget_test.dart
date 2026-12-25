@@ -52,7 +52,9 @@ void main() {
 
   testWidgets('renders the Arabic Dinati dashboard', (tester) async {
     await tester.pumpWidget(const DinatiApp());
-    await tester.pumpAndSettle();
+    // The dashboard intentionally shows an indeterminate loader while its
+    // local database query is pending, so pumpAndSettle would never settle.
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('دِيناتي'), findsOneWidget);
     expect(find.text('لوحة التحكم'), findsOneWidget);
