@@ -61,6 +61,13 @@ void main() {
 
     expect(find.text('دِيناتي'), findsOneWidget);
     expect(find.text('لوحة التحكم'), findsOneWidget);
+    // ListView lazily builds off-screen children; scroll the dashboard section
+    // into view before asserting that it is rendered.
+    await tester.scrollUntilVisible(
+      find.text('أحدث الحركات'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('أحدث الحركات'), findsOneWidget);
   });
 }
