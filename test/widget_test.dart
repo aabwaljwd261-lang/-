@@ -52,9 +52,12 @@ void main() {
 
   testWidgets('renders the Arabic Dinati dashboard', (tester) async {
     await tester.pumpWidget(const DinatiApp());
-    // The dashboard intentionally shows an indeterminate loader while its
-    // local database query is pending, so pumpAndSettle would never settle.
-    await tester.pump(const Duration(milliseconds: 100));
+    // SQLite work must run outside the widget test's fake-async zone. Let the
+    // dashboard's three initial queries complete before checking its content.
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
 
     expect(find.text('دِيناتي'), findsOneWidget);
     expect(find.text('لوحة التحكم'), findsOneWidget);
