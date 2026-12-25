@@ -698,7 +698,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: currency,
+                initialValue: currency,
                 decoration: const InputDecoration(labelText: 'العملة'),
                 items: const [
                   DropdownMenuItem(value: 'SYP', child: Text('ليرة سورية (SYP)')),
