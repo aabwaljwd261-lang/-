@@ -83,13 +83,17 @@ class DinatiDatabase {
     final term = search.trim();
     return db.rawQuery('''
       SELECT c.*,
-        COALESCE(SUM(CASE WHEN t.kind = 'debt' THEN t.amount_minor ELSE 0 END), 0)
-        - COALESCE(SUM(CASE WHEN t.kind = 'payment' THEN t.amount_minor ELSE 0 END), 0)
-        AS balance_minor
+        (SELECT GROUP_CONCAT(x.currency || ':' || x.balance_minor, '|')
+         FROM (
+           SELECT currency,
+             SUM(CASE WHEN kind = 'debt' THEN amount_minor ELSE -amount_minor END)
+             AS balance_minor
+           FROM transactions
+           WHERE customer_id = c.id
+           GROUP BY currency
+         ) x) AS balance_summary
       FROM customers c
-      LEFT JOIN transactions t ON t.customer_id = c.id
       WHERE (? = '' OR c.name LIKE ? OR c.phone LIKE ?)
-      GROUP BY c.id
       ORDER BY c.name COLLATE NOCASE
     ''', [term, '%$term%', '%$term%']);
   }
@@ -132,19 +136,16 @@ class DinatiDatabase {
     ''', customerId == null ? [limit] : [customerId, limit]);
   }
 
-  Future<Map<String, int>> totals() async {
+  Future<List<Map<String, Object?>>> totalsByCurrency() async {
     final db = await database;
-    final rows = await db.rawQuery('''
-      SELECT
+    return db.rawQuery('''
+      SELECT currency,
         COALESCE(SUM(CASE WHEN kind = 'debt' THEN amount_minor ELSE 0 END), 0) AS debts,
         COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount_minor ELSE 0 END), 0) AS payments
       FROM transactions
+      GROUP BY currency
+      ORDER BY currency
     ''');
-    final row = rows.first;
-    return {
-      'debts': (row['debts'] as int?) ?? 0,
-      'payments': (row['payments'] as int?) ?? 0,
-    };
   }
 
   Future<int> customerCount() async {
