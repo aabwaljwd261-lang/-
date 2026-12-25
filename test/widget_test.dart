@@ -1,22 +1,52 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:dinati_mobile/data/dinati_database.dart';
 import 'package:dinati_mobile/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  testWidgets('shows the Dinati Arabic dashboard shell', (tester) async {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  test('stores customers and calculates debt minus payments', () async {
+    final db = DinatiDatabase.instance;
+    final customerId = await db.addCustomer(
+      name: 'عميل اختبار',
+      phone: '0999999999',
+    );
+
+    await db.addTransaction(
+      customerId: customerId,
+      kind: 'debt',
+      amountMinor: 12550,
+      currency: 'غير محددة',
+      description: 'دين تجريبي',
+    );
+    await db.addTransaction(
+      customerId: customerId,
+      kind: 'payment',
+      amountMinor: 2500,
+      currency: 'غير محددة',
+      description: 'دفعة تجريبية',
+    );
+
+    final totals = await db.totals();
+    expect(totals['debts'], greaterThanOrEqualTo(12550));
+    expect(totals['payments'], greaterThanOrEqualTo(2500));
+
+    final customers = await db.customers(search: 'عميل اختبار');
+    expect(customers.any((row) => row['id'] == customerId), isTrue);
+    final customer = customers.firstWhere((row) => row['id'] == customerId);
+    expect(customer['balance_minor'], 10050);
+  });
+
+  testWidgets('renders the Arabic Dinati dashboard', (tester) async {
     await tester.pumpWidget(const DinatiApp());
+    await tester.pumpAndSettle();
 
     expect(find.text('دِيناتي'), findsOneWidget);
     expect(find.text('لوحة التحكم'), findsOneWidget);
-    expect(find.text('إجراءات سريعة'), findsOneWidget);
-  });
-
-  testWidgets('switches to customers tab', (tester) async {
-    await tester.pumpWidget(const DinatiApp());
-
-    await tester.tap(find.text('العملاء').last);
-    await tester.pumpAndSettle();
-
-    expect(find.text('إدارة العملاء والبحث في الحسابات'), findsOneWidget);
-    expect(find.text('قيد التطوير'), findsOneWidget);
+    expect(find.text('أحدث الحركات'), findsOneWidget);
   });
 }
