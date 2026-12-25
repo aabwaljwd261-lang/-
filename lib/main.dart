@@ -961,7 +961,7 @@ class _TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         trailing: Text(
-          '${debt ? '+' : '−'}${amount.toStringAsFixed(2)}',
+          '${debt ? '+' : '−'}${amount.toStringAsFixed(2)} ${row['currency'] ?? ''}',
           style: TextStyle(
             color: debt ? const Color(0xFFB66A25) : const Color(0xFF287C69),
             fontWeight: FontWeight.w800,
