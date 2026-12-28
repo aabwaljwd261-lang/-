@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/auth_service.dart';
 import 'data/dinati_database.dart';
+import 'auth/auth_gate.dart';
 
 int? parseMinorAmount(String input) {
   final normalized = input.trim().replaceAll(',', '.');
@@ -14,12 +17,19 @@ int? parseMinorAmount(String input) {
   return minor > 0 ? minor : null;
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const DinatiApp());
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  final configured = supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+  if (configured) {
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  }
+  runApp(DinatiApp(supabaseConfigured: configured));
 }
 class DinatiApp extends StatelessWidget {
-  const DinatiApp({super.key});
+  const DinatiApp({required this.supabaseConfigured, super.key});
+  final bool supabaseConfigured;
 
   @override
   Widget build(BuildContext context) {
@@ -55,9 +65,9 @@ class DinatiApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const Directionality(
+      home: Directionality(
         textDirection: TextDirection.rtl,
-        child: AppShell(),
+        child: AuthGate(configured: supabaseConfigured),
       ),
     );
   }
